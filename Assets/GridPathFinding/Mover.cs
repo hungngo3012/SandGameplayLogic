@@ -5,8 +5,8 @@ using System.Collections.Generic;
 public class Mover : MonoBehaviour
 {
     [Header("Settings")]
-    private float moveSpeed = 6.0f;
-    public GridPathfinding gridSystem; // Gán class GridPathfinding vào đây
+    [SerializeField] private float moveSpeed = 6.0f;
+    public GridPathfinding gridSystem; 
 
     [Header("State")]
     public bool isMoving = false;
@@ -14,11 +14,20 @@ public class Mover : MonoBehaviour
 
     void Start()
     {
-        // Khởi tạo vị trí ô lưới ban đầu dựa trên vị trí thế giới
+        if (gridSystem == null) {
+            Debug.LogError("Chưa gán GridPathfinding cho Mover!");
+            return;
+        }
+
+        // 1. Khởi tạo vị trí ô lưới dựa trên transform của gridSystem
         currentGridPos = WorldToGridPos(transform.position);
+        
+        // 2. Đánh dấu ô đang đứng là vật cản
         gridSystem.SetGridCanMove(currentGridPos.x, currentGridPos.y, false);
-        // Snap vị trí về tâm ô để tránh sai lệch
+        
+        // 3. Snap vị trí và hướng xoay (Nếu muốn nhân vật xoay theo Grid)
         transform.position = gridSystem.GetWorldPosFromGrid(currentGridPos);
+        transform.rotation = gridSystem.transform.rotation;
     }
 
     [SerializeField] private Vector2Int target;
@@ -27,23 +36,30 @@ public class Mover : MonoBehaviour
     {
         CommandMoveTo(target);
     }
-    /// <summary>
-    /// Lệnh cho xô di chuyển đến một vị trí đích
-    /// </summary>
+
+    [ContextMenu("Move To Nearest Target")]
+    public void MoveToNearestTarget()
+    {
+        Vector2Int nearestTarget = gridSystem.GetNearestTopTarget(transform.position);
+        
+        if (nearestTarget.x < 0)
+            return;
+        CommandMoveTo(nearestTarget);
+    }
+
     public void CommandMoveTo(Vector2Int targetGridPos)
     {
         if (isMoving) return;
 
-        // 1. Kiểm tra xem có đường đi không và lấy danh sách các điểm (Path)
+        // Tìm đường đi (Hàm này trong GridPathfinding đã được tối ưu cho Local Space)
         if (gridSystem.CanReachTarget(currentGridPos, targetGridPos, out List<Vector3> worldPath))
         {
-            gridSystem.SetGridCanMove(currentGridPos.x, currentGridPos.y, true);//set vị trí cũ là can move
+            gridSystem.SetGridCanMove(currentGridPos.x, currentGridPos.y, true);
             StartCoroutine(MoveSequence(worldPath, targetGridPos));
         }
         else
         {
-            Debug.LogWarning("Đường đi bị chặn bởi xô khác hoặc vật cản!");
-            // Bạn có thể thêm hiệu ứng rung xô (shake) để báo hiệu không đi được
+            Debug.LogWarning("Đường đi bị chặn!");
             transform.DOShakePosition(0.5f, 0.2f);
         }
     }
@@ -52,27 +68,31 @@ public class Mover : MonoBehaviour
     {
         isMoving = true;
 
-        // 2. Di chuyển mượt mà qua các ô bằng DOTween
-        // Sử dụng SetOptions(false) để không đóng kín đường
+        // Di chuyển qua các điểm Path đã tính toán trong không gian World
         Tween moveTween = transform.DOPath(path.ToArray(), moveSpeed)
             .SetSpeedBased()
             .SetEase(Ease.Linear);
 
+        // Nếu bạn muốn nhân vật luôn xoay mặt về hướng Grid (nếu Grid xoay ngang)
+        // transform.DORotateQuaternion(gridSystem.transform.rotation, 0.3f);
+
         yield return moveTween.WaitForCompletion();
 
-        // 3. Cập nhật vị trí ô lưới sau khi đến nơi
         currentGridPos = finalGridPos;
         isMoving = false;
-        gridSystem.SetGridCanMove(currentGridPos.x, currentGridPos.y, false);//set vị trí mới là can't move
-        
-        Debug.Log("Xô đã đến đích tại ô: " + currentGridPos);
+        gridSystem.SetGridCanMove(currentGridPos.x, currentGridPos.y, false);
     }
 
-    // Hàm hỗ trợ quy đổi vị trí thế giới sang tọa độ Grid
+    // --- HÀM QUAN TRỌNG: Quy đổi chuẩn theo Grid bị xoay/di chuyển ---
     private Vector2Int WorldToGridPos(Vector3 worldPos)
     {
-        int x = Mathf.RoundToInt(worldPos.x / gridSystem.cellSize);
-        int y = Mathf.RoundToInt(worldPos.z / gridSystem.cellSize);
+        // Chuyển vị trí từ World Space về Local Space của Grid
+        Vector3 localPos = gridSystem.transform.InverseTransformPoint(worldPos);
+
+        // Tính toán chỉ số x, y dựa trên cellSize trong không gian Local
+        int x = Mathf.RoundToInt(localPos.x / gridSystem.cellSize);
+        int y = Mathf.RoundToInt(localPos.z / gridSystem.cellSize);
+
         return new Vector2Int(x, y);
     }
 }

@@ -16,6 +16,7 @@ public class GridPathfinding : MonoBehaviour
     private GridNode[,] grid;
     
     [SerializeField] GameObject obstaclePrefab;
+    [SerializeField] GameObject gridPrefab;
 
     void Awake()
     {
@@ -27,6 +28,7 @@ public class GridPathfinding : MonoBehaviour
     }
 
     // Khởi tạo bàn chơi dựa trên kích thước ô
+// Trong hàm InitializeGrid
     void InitializeGrid()
     {
         grid = new GridNode[width, height];
@@ -34,29 +36,32 @@ public class GridPathfinding : MonoBehaviour
         {
             for (int y = 0; y < height; y++)
             {
-                Vector3 worldPos = new Vector3(x * cellSize, 0, y * cellSize); // Giả sử mặt phẳng nằm ngang
+                // Cộng thêm vị trí của transform hiện tại
+                Vector3 localPos = new Vector3(x * cellSize, 0, y * cellSize);
+                Vector3 worldPos = transform.position + localPos; 
+            
                 grid[x, y] = new GridNode(new Vector2Int(x, y), worldPos);
-                
+            
                 if (staticObstacleCoords.Contains(new Vector2Int(x, y)))
                 {
-                    // 1. Khóa luôn ô này, không cho đi qua
                     grid[x, y].isWalkable = false;
 
-                    // 2. Tạo Cube vật cản tại đây
                     if (obstaclePrefab != null)
                     {
+                        // Khi Instantiate, dùng worldPos đã tính
                         GameObject obj = Instantiate(obstaclePrefab, worldPos, Quaternion.identity, transform);
                         obj.transform.localScale = Vector3.one * cellSize;
-                        // Gán tên cho dễ quản lý
                         obj.name = $"Obstacle_{x}_{y}";
                     }
                 }
             }
         }
+        
+        GenGrids();
     }
 
     // Cập nhật trạng thái các ô (ô nào có xô đứng thì không cho đi qua)
-    public void UpdateNodesWalkability()
+    /*public void UpdateNodesWalkability()
     {
         foreach (var node in grid)
         {
@@ -66,7 +71,7 @@ public class GridPathfinding : MonoBehaviour
             // Nếu có vật cản và vật đó không phải là chính mình
             node.isWalkable = (colliders.Length == 0);
         }
-    }
+    }*/
 
     // HÀM CHÍNH: Kiểm tra xem có thể đi đến đích hay không
     public bool CanReachTarget(Vector2Int startCoord, Vector2Int targetCoord, out List<Vector3> worldPath)
@@ -139,24 +144,55 @@ public class GridPathfinding : MonoBehaviour
         path.Reverse();
         return path;
     }
-    void OnDrawGizmos()
+    void GenGrids()
     {
-        if (grid == null) return;
-        foreach (var node in grid)
+        for (int x = 0; x < width; x++)
         {
-            Gizmos.color = node.isWalkable ? Color.white : Color.red;
-            Gizmos.DrawWireCube(node.worldPos, Vector3.one * (cellSize * 0.9f));
+            for (int y = 0; y < height; y++)
+            {
+                Vector3 previewPos = transform.position + new Vector3(x * cellSize, 0, y * cellSize);
+                GameObject cellObj = Instantiate(gridPrefab, previewPos, Quaternion.identity, transform);
+
+                float scale = cellSize * 0.9f;
+                //cellObj.transform.localScale = Vector3.one * (cellSize * 0.9f);
+                cellObj.transform.localScale = new Vector3(scale, cellObj.transform.localScale.y, scale);
+            }
         }
     }
     public Vector3 GetWorldPosFromGrid(Vector2Int gridPos)
     {
-        // Kiểm tra để tránh lỗi IndexOutOfRangeException nếu tọa độ nằm ngoài mảng
         if (IsInsideGrid(gridPos))
         {
-            return grid[gridPos.x, gridPos.y].worldPos;
+            // Chuyển đổi từ tọa độ local của Grid sang tọa độ thế giới thực tế
+            return transform.TransformPoint(new Vector3(gridPos.x * cellSize, 0, gridPos.y * cellSize));
         }
-    
-        Debug.LogError($"Tọa độ Grid {gridPos} nằm ngoài phạm vi bàn chơi!");
         return Vector3.zero;
+    }
+    public Vector2Int GetNearestTopTarget(Vector3 currentWorldPos)
+    {
+        Vector2Int nearestTarget = new Vector2Int(-1 , -1);
+        float minDistance = float.MaxValue;
+        int targetY = height - 1;
+
+        for (int x = 0; x < width; x++)
+        {
+            GridNode node = grid[x, targetY];
+            
+            // Chỉ xét các node có thể đi được
+            if (node.isWalkable)
+            {
+                // Cập nhật lại worldPos thực tế nếu grid có di chuyển/xoay
+                Vector3 nodeWorldPos = GetWorldPosFromGrid(node.gridPos);
+                float dist = Vector3.Distance(currentWorldPos, nodeWorldPos);
+
+                if (dist < minDistance)
+                {
+                    minDistance = dist;
+                    nearestTarget = node.gridPos;
+                }
+            }
+        }
+
+        return nearestTarget; // Trả về tọa độ Grid hoặc null nếu không có ô nào Walkable
     }
 }
