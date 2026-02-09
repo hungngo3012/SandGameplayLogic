@@ -168,31 +168,32 @@ public class GridPathfinding : MonoBehaviour
         }
         return Vector3.zero;
     }
-    public Vector2Int GetNearestTopTarget(Vector3 currentWorldPos)
+    public Vector2Int GetNearestValidTopTarget(Vector2Int startGridPos, bool checkWalkable = true)
     {
-        Vector2Int nearestTarget = new Vector2Int(-1 , -1);
-        float minDistance = float.MaxValue;
+        Vector2Int nearestTarget = new Vector2Int(-1, -1);
+        int minPathStep = int.MaxValue;
         int targetY = height - 1;
 
         for (int x = 0; x < width; x++)
         {
-            GridNode node = grid[x, targetY];
-            
-            // Chỉ xét các node có thể đi được
-            if (node.isWalkable)
-            {
-                // Cập nhật lại worldPos thực tế nếu grid có di chuyển/xoay
-                Vector3 nodeWorldPos = GetWorldPosFromGrid(node.gridPos);
-                float dist = Vector3.Distance(currentWorldPos, nodeWorldPos);
+            Vector2Int potentialTarget = new Vector2Int(x, targetY);
 
-                if (dist < minDistance)
+            // Chỉ xét nếu ô đó đi được
+            if ((!checkWalkable || grid[x, targetY].isWalkable) && CanReachTarget(startGridPos, new Vector2Int(x, targetY), out List<Vector3> worldPath))
+            {
+                // Thử tìm đường thực tế từ vị trí hiện tại đến ô đích này
+                if (CanReachTarget(startGridPos, potentialTarget, out List<Vector3> path))
                 {
-                    minDistance = dist;
-                    nearestTarget = node.gridPos;
+                    // path.Count chính là số bước đi thực tế
+                    if (path.Count < minPathStep)
+                    {
+                        minPathStep = path.Count;
+                        nearestTarget = potentialTarget;
+                    }
                 }
             }
         }
 
-        return nearestTarget; // Trả về tọa độ Grid hoặc null nếu không có ô nào Walkable
+        return nearestTarget;
     }
 }

@@ -646,7 +646,14 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   staticObstacleCoords:
+  - {x: 0, y: 5}
+  - {x: 1, y: 5}
+  - {x: 2, y: 5}
+  - {x: 3, y: 5}
   - {x: 5, y: 5}
+  - {x: 6, y: 5}
+  - {x: 7, y: 5}
+  - {x: 8, y: 5}
   obstaclePrefab: {fileID: 6920724616124926418, guid: fe46fb7bf5883414f9f7f929184cecd8, type: 3}
   gridPrefab: {fileID: 3665085654383739150, guid: b9bd41d8123df504682eb8c1eae6c3aa, type: 3}
 --- !u!4 &249586710

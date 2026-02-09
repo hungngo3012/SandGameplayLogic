@@ -40,13 +40,21 @@ public class Mover : MonoBehaviour
     [ContextMenu("Move To Nearest Target")]
     public void MoveToNearestTarget()
     {
-        Vector2Int nearestTarget = gridSystem.GetNearestTopTarget(transform.position);
-        
+        Vector2Int nearestTarget = gridSystem.GetNearestValidTopTarget(currentGridPos);
         if (nearestTarget.x < 0)
             return;
+        
         CommandMoveTo(nearestTarget);
     }
 
+    internal bool IsCanMoveState()
+    {
+        Vector2Int nearestTarget = gridSystem.GetNearestValidTopTarget(currentGridPos, false);
+        if (nearestTarget.x < 0)
+            return false;
+        
+        return true;
+    }
     public void CommandMoveTo(Vector2Int targetGridPos)
     {
         if (isMoving) return;
@@ -95,4 +103,20 @@ public class Mover : MonoBehaviour
 
         return new Vector2Int(x, y);
     }
+
+    #region User Interact
+    // --- SỰ KIỆN CLICK ---
+    private void OnMouseDown()
+    {
+        OnClick();
+    }
+
+    void OnClick()
+    {
+        if(!IsCanMoveState()) //tmp, sau này chỉ can check current state
+            return;
+        
+        MoveToNearestTarget();
+    }
+    #endregion
 }
