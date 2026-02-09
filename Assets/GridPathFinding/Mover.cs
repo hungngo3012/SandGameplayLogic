@@ -10,7 +10,7 @@ public class Mover : MonoBehaviour
 
     [Header("State")]
     public bool isMoving = false;
-    private Vector2Int currentGridPos;
+    [SerializeField] private Vector2Int currentGridPos;
 
     void Start()
     {
@@ -20,7 +20,7 @@ public class Mover : MonoBehaviour
         }
 
         // 1. Khởi tạo vị trí ô lưới dựa trên transform của gridSystem
-        currentGridPos = WorldToGridPos(transform.position);
+        //currentGridPos = WorldToGridPos(transform.position);
         
         // 2. Đánh dấu ô đang đứng là vật cản
         gridSystem.SetGridCanMove(currentGridPos.x, currentGridPos.y, false);

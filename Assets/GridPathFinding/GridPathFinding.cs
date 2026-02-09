@@ -163,8 +163,8 @@ public class GridPathfinding : MonoBehaviour
     {
         if (IsInsideGrid(gridPos))
         {
-            // Chuyển đổi từ tọa độ local của Grid sang tọa độ thế giới thực tế
-            return transform.TransformPoint(new Vector3(gridPos.x * cellSize, 0, gridPos.y * cellSize));
+            Vector3 localPos = new Vector3(gridPos.x * cellSize, 0, gridPos.y * cellSize);
+            return transform.position + localPos;
         }
         return Vector3.zero;
     }
